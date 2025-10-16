@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Steakinator — Meme Akinator-ish</title>
+  <meta name="description" content="steak loves to eat, so we made him this website.." />
+  <meta name="theme-color" content="#0ea5e9" />
+  <!-- Favicon (emoji as data URI) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🥩</text></svg>">
+  <style>
+    :root{
+      --bg: 255 255 255;      /* white */
+      --fg: 17 24 39;          /* gray-900 */
+      --muted: 107 114 128;    /* gray-500 */
+      --brand: 17 24 39;       /* simple dark */
+      --card: 255 255 255;     /* white */
+      --ok: 34 197 94;         /* green-500 */
+      --bad: 239 68 68;        /* red-500 */
+      --border: 229 231 235;   /* gray-200 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji"; color: rgb(var(--fg)); background: rgb(var(--bg)); display:grid; place-items:center; padding:24px}
+    .app{width:min(700px, 100%)}
+    .header{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px}
+    .title{display:flex; align-items:center; gap:8px; font-weight:700}
+    .title .logo{font-size:22px}
+    .title span{font-size:16px}
+    .card{background: rgb(var(--card)); border: 1px solid rgb(var(--border)); border-radius: 10px; padding:16px}
+    .controls{display:flex; gap:8px; align-items:center}
+    .btn{border:1px solid rgb(var(--border)); border-radius:8px; padding:8px 12px; color:white; background:rgb(var(--brand)); cursor:pointer; font-weight:600}
+    .grid{display:grid; gap:12px}
+    .progress{height:8px; background:rgb(var(--border)); border-radius:999px; overflow:hidden; margin-bottom:10px}
+    .progress>span{display:block; height:100%; background:rgb(var(--fg)); width:0%}
+    .question{font-size:20px; font-weight:700; margin:0 0 8px}
+    .answers{display:grid; gap:8px}
+    .answer{width:100%; text-align:left; border-radius:8px; padding:10px 12px; border:1px solid rgb(var(--border)); background:white; color:inherit; cursor:pointer; font-weight:600}
+    .answer:hover{background:#fafafa}
+    .answer.correct{border-color: rgba(var(--ok), .9)}
+    .answer.wrong{border-color: rgba(var(--bad), .9)}
+    .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center; color:rgb(var(--muted))}
+    .pill{display:inline-flex; align-items:center; gap:6px; border:1px solid rgb(var(--border)); padding:4px 8px; border-radius:999px; font-size:12px}
+    .footer{margin-top:8px; display:flex; justify-content:space-between; align-items:center}
+    .spacer{flex:1}
+    .hidden{display:none !important}
+    /* Jump scare overlay */
+    #jumpscare{position:fixed; inset:0; background:#000; display:none; place-items:center; z-index:9999}
+    #jumpscare.show{display:grid}
+    #jumpscare img{max-width:min(90vw,680px); width:100%; height:auto}
+    .shake-fast{animation:shake .28s steps(16) 0s 3}
+    @keyframes shake{0%{transform:translate(0,0)} 20%{transform:translate(-10px,6px)} 40%{transform:translate(12px,-8px)} 60%{transform:translate(-8px,10px)} 80%{transform:translate(8px,-6px)} 100%{transform:translate(0,0)}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header"><div class="title"><div class="logo">🥩</div><span>Steakinator</span></div></header>
+
+    <!-- Start / Hero -->
+    <section id="screen-home" class="card">
+      <div class="progress" style="width:100%" aria-label="progress"><span id="progress-bar"></span></div>
+      <div class="question" id="question">Loading…</div>
+      <div class="answers" id="answers"></div>
+      <div class="footer">
+        <div class="meta"><span class="pill" id="pill-q">Q 0/10</span></div>
+        <span class="spacer"></span>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="screen-results" class="card hidden">
+      <h2 style="margin-top:0">Results</h2>
+      <p id="result-title" style="font-weight:800; font-size:18px"></p>
+      <div class="meta" style="margin:8px 0 10px">
+        <span class="pill" id="pill-final-score">Score 0</span>
+        <span class="pill" id="pill-best-streak">Best Streak 0</span>
+        <span class="pill" id="pill-accuracy">Accuracy 0%</span>
+      </div>
+      <div class="controls"><button class="btn" id="btn-retry">Play Again</button></div>
+    </section>
+
+    <!-- Modal: Customize -->
+    
+
+    <!-- Modal: How to Play -->
+    
+
+    <div class="toast" id="toast" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script>
+    // Fail-safe: surface JS errors to console and screen
+    window.addEventListener('error', (e)=>{
+      try{
+        const el = document.getElementById('question');
+        if(el) el.textContent = 'Error: ' + (e?.error?.message || e.message || 'Unknown');
+      }catch(_){}
+    });
+
+    function init(){
+      // --- Questions ---
+      const DEFAULT_QUESTIONS = [
+        ["is steak's new gaming chair really good", "he broke his old one hes too fat", "ishowspeed x ronaldo ahhh sponsor", "hes just fat"],
+        ["caylus's iconic line", "steakrini fatarini", "whats poopin", "sammy JUST GIVE IT TO ME!!!"],
+        ["how many men has steak kissed", "2", "14", "caylus", "kreekarini streakrini"],
+        ["when will steak hit 10m", "never", "free drywest", "steakarini brickareini on his sleepa streami", "idfk"],
+        ["when will steak just LET IT ALL OUT", "today", "30 seconds", "he has low tetostrone", "i have steaks elephant"],
+        ["steak loves too", "goon", "edge", "gooning", "foltyn"],
+      ];
+
+      // --- State ---
+      const state = { q: [], index: 0, score: 0, streak: 0, bestStreak: 0, correctCount: 0, answered: 0, scareIndex: -1, locked:false, t:null };
+
+      // --- Elements ---
+      const els = {
+        home: document.getElementById('screen-home'),
+        results: document.getElementById('screen-results'),
+        question: document.getElementById('question'),
+        answers: document.getElementById('answers'),
+        qpill: document.getElementById('pill-q'),
+        progress: document.getElementById('progress-bar'),
+        resTitle: document.getElementById('result-title'),
+        resScore: document.getElementById('pill-final-score'),
+        resBest: document.getElementById('pill-best-streak'),
+        resAcc: document.getElementById('pill-accuracy'),
+        js: document.getElementById('jumpscare'),
+        jsImg: document.getElementById('js-img'),
+        audioScare: document.getElementById('audio-scare'),
+        audioSteak: document.getElementById('audio-steak'),
+        retry: document.getElementById('btn-retry')
+      };
+
+      // --- Utils ---
+      const shuffle = (arr) => arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+      const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+      // Preload assets to avoid lag (guard in case elements missing)
+      const preImg = new Image(); preImg.src = 'steak.png';
+      try{ els.audioScare && els.audioScare.load(); }catch(_){}
+      try{ els.audioSteak && els.audioSteak.load(); }catch(_){}
+
+      function newGame(){
+        const base = DEFAULT_QUESTIONS;
+        const set = shuffle(base).slice(0,10).map(row=>{ const [question, correct, ...wrongs] = row; const answers = shuffle([correct, ...wrongs.slice(0,3)]); return { question, correct, answers }; });
+        Object.assign(state, { q:set, index:0, score:0, streak:0, bestStreak:0, correctCount:0, answered:0, locked:false });
+        state.scareIndex = Math.floor(Math.random()*5) + 2; // 2..6
+        els.results.classList.add('hidden');
+        els.home.classList.remove('hidden');
+        render();
+      }
+
+      function render(){
+        state.locked = false; if(state.t){ clearTimeout(state.t); state.t=null; }
+        const total = state.q.length || 10;
+        if(els.qpill) els.qpill.textContent = `Q ${clamp(state.index+1,1,total)}/${total}`;
+        if(els.progress) els.progress.style.width = `${clamp((state.index)/total*100, 0, 100)}%`;
+        if(!state.q.length){ if(els.question) els.question.textContent = 'Loading…'; if(els.answers) els.answers.innerHTML = ''; return; }
+        const { question, answers } = state.q[state.index];
+        if(els.question) els.question.textContent = question;
+        const frag = document.createDocumentFragment();
+        answers.forEach(text=>{
+          const btn = document.createElement('button');
+          btn.className = 'answer'; btn.textContent = text; btn.addEventListener('click', ()=>choose(text, btn), { once:false });
+          frag.appendChild(btn);
+        });
+        els.answers && els.answers.replaceChildren(frag);
+      }
+
+      function choose(text, btn){
+        if(state.locked) return; state.locked = true;
+        const cur = state.q[state.index]; if(!cur) return;
+        const correct = text === cur.correct;
+        if(correct){
+          state.streak++; state.bestStreak = Math.max(state.bestStreak, state.streak); state.score += 100 + (state.streak-1)*25; state.correctCount++; btn.classList.add('correct');
+        } else {
+          state.streak = 0; btn.classList.add('wrong');
+          // reveal correct
+          if(els.answers){ for(const b of els.answers.children){ if(b.textContent===cur.correct){ b.classList.add('correct'); break; } } }
+        }
+        if(els.answers){ for(const b of els.answers.children){ b.disabled = true; } }
+        state.t = setTimeout(next, 360);
+      }
+
+      function showJumpScare({img='steak.png', audio='scary', duration=800, final=false}={}){
+        if(!els.js || !els.jsImg){ if(final) showResults(); return; }
+        els.jsImg.src = img; els.js.classList.add('show'); els.jsImg.classList.add('shake-fast');
+        const audioEl = audio==='scary' ? els.audioScare : els.audioSteak; try{ audioEl && (audioEl.currentTime=0, audioEl.play().catch(()=>{})); }catch(_){ }
+        setTimeout(()=>{ els.js.classList.remove('show'); els.jsImg.classList.remove('shake-fast'); if(final){ showResults(); } }, duration);
+      }
+
+      function next(){
+        state.index++;
+        if(state.index === state.scareIndex){ showJumpScare({ img:'steak.png', audio:'scary', duration:700 }); }
+        if(state.index>=state.q.length){ finish(); } else { render(); }
+      }
+
+      function finish(){ showJumpScare({ img:'steak.png', audio:'steak', duration:900, final:true }); }
+
+      function showResults(){
+        const total = state.q.length; const acc = total? (state.correctCount/total) : 0;
+        els.home && els.home.classList.add('hidden');
+        els.results && els.results.classList.remove('hidden');
+        if(els.progress) els.progress.style.width = '100%';
+        let title = 'Apprentice Carnivore'; if(state.score >= 1600 && acc >= .9) title = 'Prime Rib 🥇'; else if(state.score >= 1200) title = 'Sizzlin\' Sirloin 🔥'; else if(state.score >= 800) title = 'Medium‑Meme Maestro';
+        if(els.resTitle) els.resTitle.textContent = `${title} — ${state.correctCount}/${total} correct`;
+        if(els.resScore) els.resScore.textContent = `Score ${state.score}`;
+        if(els.resBest) els.resBest.textContent = `Best Streak ${state.bestStreak}`;
+        if(els.resAcc) els.resAcc.textContent = `Accuracy ${Math.round(acc*100)}%`;
+      }
+
+      els.retry && els.retry.addEventListener('click', newGame);
+      newGame();
+    }
+
+    // Ensure DOM is ready before running init
+    if(document.readyState === 'loading'){
+      document.addEventListener('DOMContentLoaded', init);
+    } else { init(); }
+  </script>
+  <!-- Jump scare overlay and audio -->
+  <div id="jumpscare" aria-hidden="true">
+    <img id="js-img" alt="steak jumpscare" />
+  </div>
+  <audio id="audio-scare" src="scary.mp3" preload="auto"></audio>
+  <audio id="audio-steak" src="steak.mp3" preload="auto"></audio>
+</body>
+</html>
